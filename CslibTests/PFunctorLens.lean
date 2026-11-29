@@ -66,4 +66,31 @@ example (x : sized.FreeM (ULift.{1} Nat)) :
     (x.mapLens offset).mapLens offset = x.mapLens (offset.comp offset) :=
   FreeM.mapLens_mapLens _ _ _
 
+/-! ### Interpreting relabelled programs -/
+
+-- The handler answers the translated operation, and the lens translates its response back.
+example (x : sized.FreeM Nat) :
+    (x.mapLens offset).liftM (fun n => some (Fin.last n)) =
+      x.liftM (fun n => some (offset.toFunB n (Fin.last (offset.toFunA n)))) :=
+  FreeM.liftM_mapLens offset _ x
+
+-- The operation `1` becomes `2`, whose last response `2` is sent back to `1`.
+example : ((FreeM.lift (P := sized) 1).mapLens offset).liftM (fun n => some (Fin.last n)) =
+    some 1 := rfl
+
+-- A handler of a sum that answers the two summands differently.
+private def answer : (a : (sized + sized).A) → Option ((sized + sized).B a)
+  | .inl n => some (Fin.last n)
+  | .inr n => some (0 : Fin (n + 1))
+
+-- A program relabelled into one summand is answered by that summand's part of the handler.
+example : ((FreeM.lift (P := sized) 1).mapLens Lens.inl).liftM answer = some 1 := rfl
+example : ((FreeM.lift (P := sized) 1).mapLens Lens.inr).liftM answer = some 0 := rfl
+
+-- No monad laws are needed for the injections.
+example {Q : PFunctor.{uA₂, uB}} {m : Type uB → Type v} [Monad m] {γ : Type uB}
+    (interp : (a : (P + Q).A) → m ((P + Q).B a)) (x : Q.FreeM γ) :
+    (x.mapLens Lens.inr).liftM interp = x.liftM fun a => interp (.inr a) :=
+  FreeM.liftM_mapLens_inr interp x
+
 end CslibTests.PFunctorLens
