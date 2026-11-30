@@ -8,7 +8,7 @@ import Cslib.Foundations.Data.PFunctor.Free.Lens
 
 /-! Tests for lenses between polynomial functors and for relabelling free programs along them. -/
 
-universe uB uA₁ uB₁ uA₂ uB₂ uA₃ uB₃ uA₄ uB₄ u v w
+universe uA₁ uB₁ uA₂ uB₂ uA₃ uB₃ uA₄ uB₄ u v w
 
 namespace CslibTests.PFunctorLens
 
@@ -123,13 +123,13 @@ example (l : Lens R S) (l' : Lens Q R) (l'' : Lens P Q) :
     (l.comp l').comp l'' = l.comp (l'.comp l'') :=
   Lens.comp_assoc.{uA₁, uB₁, uA₂, uB₂, uA₃, uB₃, uA₄, uB₄} l l' l''
 
--- The summands share the direction universe `uB`, as `P + Q` requires, and their position
--- universes stay independent. The universes come in the order of `PFunctor.add`.
-example (P : PFunctor.{uA₁, uB}) (Q : PFunctor.{uA₂, uB}) :
-    Lens P (P + Q : PFunctor.{max uA₁ uA₂, uB}) := Lens.inl.{uB, uA₁, uA₂}
+-- The summands share one direction universe, as `P + Q` requires, and their position universes
+-- stay independent.
+example (P : PFunctor.{uA₁, uB₁}) (Q : PFunctor.{uA₂, uB₁}) :
+    Lens P (P + Q : PFunctor.{max uA₁ uA₂, uB₁}) := Lens.inl.{uA₁, uB₁, uA₂}
 
-example (P : PFunctor.{uA₁, uB}) (Q : PFunctor.{uA₂, uB}) :
-    Lens Q (P + Q : PFunctor.{max uA₁ uA₂, uB}) := Lens.inr.{uB, uA₁, uA₂}
+example (P : PFunctor.{uA₁, uB₁}) (Q : PFunctor.{uA₂, uB₁}) :
+    Lens Q (P + Q : PFunctor.{max uA₁ uA₂, uB₁}) := Lens.inr.{uA₁, uB₁, uA₂}
 
 -- The result type of a relabelled program has its own universe.
 example (l : Lens P Q) (x : P.FreeM α) : Q.FreeM α := FreeM.mapLens.{uA₁, uB₁, uA₂, uB₂, u} l x

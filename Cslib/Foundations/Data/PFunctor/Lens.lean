@@ -34,7 +34,7 @@ is the special case of a lens between two monomials.
 
 @[expose] public section
 
-universe uB uA₁ uB₁ uA₂ uB₂ uA₃ uB₃ uA₄ uB₄
+universe uA₁ uB₁ uA₂ uB₂ uA₃ uB₃ uA₄ uB₄
 
 namespace PFunctor
 
@@ -74,17 +74,16 @@ theorem comp_assoc (l : Lens R S) (l' : Lens Q R) (l'' : Lens P Q) :
 
 section Sum
 
--- The summands of `P + Q` share their direction universe `uB`. It is declared first, so that
--- `inl` and `inr` take their universes in the order of `PFunctor.add`.
-variable {P : PFunctor.{uA₁, uB}} {Q : PFunctor.{uA₂, uB}}
+-- The summands of `P + Q` share one direction universe, as `PFunctor.add` requires.
+variable {Q : PFunctor.{uA₂, uB₁}}
 
 /-- The left injection of `P` into the sum `P + Q`. -/
-def inl : Lens P (P + Q : PFunctor.{max uA₁ uA₂, uB}) where
+def inl : Lens P (P + Q : PFunctor.{max uA₁ uA₂, uB₁}) where
   toFunA := Sum.inl
   toFunB := fun _ => id
 
 /-- The right injection of `Q` into the sum `P + Q`. -/
-def inr : Lens Q (P + Q : PFunctor.{max uA₁ uA₂, uB}) where
+def inr : Lens Q (P + Q : PFunctor.{max uA₁ uA₂, uB₁}) where
   toFunA := Sum.inr
   toFunB := fun _ => id
 
