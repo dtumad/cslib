@@ -34,7 +34,7 @@ is the special case of a lens between two monomials.
 
 @[expose] public section
 
-universe uA uB uA₁ uB₁ uA₂ uB₂ uA₃ uB₃ uA₄ uB₄
+universe uB uA₁ uB₁ uA₂ uB₂ uA₃ uB₃ uA₄ uB₄
 
 namespace PFunctor
 
@@ -49,41 +49,46 @@ structure Lens (P : PFunctor.{uA₁, uB₁}) (Q : PFunctor.{uA₂, uB₂}) where
 
 namespace Lens
 
+variable {P : PFunctor.{uA₁, uB₁}} {Q : PFunctor.{uA₂, uB₂}} {R : PFunctor.{uA₃, uB₃}}
+  {S : PFunctor.{uA₄, uB₄}}
+
 /-- The identity lens. -/
 @[reducible]
-protected def id (P : PFunctor.{uA, uB}) : Lens P P where
+protected def id (P : PFunctor) : Lens P P where
   toFunA := fun a => a
   toFunB := fun _ b => b
 
 /-- Composition of lenses: `l.comp l'` is `l'` followed by `l`. -/
-def comp {P : PFunctor.{uA₁, uB₁}} {Q : PFunctor.{uA₂, uB₂}} {R : PFunctor.{uA₃, uB₃}}
-    (l : Lens Q R) (l' : Lens P Q) : Lens P R where
+def comp (l : Lens Q R) (l' : Lens P Q) : Lens P R where
   toFunA := l.toFunA ∘ l'.toFunA
   toFunB := fun i => (l'.toFunB i) ∘ l.toFunB (l'.toFunA i)
 
 @[simp]
-theorem id_comp {P : PFunctor.{uA₁, uB₁}} {Q : PFunctor.{uA₂, uB₂}} (f : Lens P Q) :
-    (Lens.id Q).comp f = f := rfl
+theorem id_comp (f : Lens P Q) : (Lens.id Q).comp f = f := rfl
 
 @[simp]
-theorem comp_id {P : PFunctor.{uA₁, uB₁}} {Q : PFunctor.{uA₂, uB₂}} (f : Lens P Q) :
-    f.comp (Lens.id P) = f := rfl
+theorem comp_id (f : Lens P Q) : f.comp (Lens.id P) = f := rfl
 
-theorem comp_assoc {P : PFunctor.{uA₁, uB₁}} {Q : PFunctor.{uA₂, uB₂}} {R : PFunctor.{uA₃, uB₃}}
-    {S : PFunctor.{uA₄, uB₄}} (l : Lens R S) (l' : Lens Q R) (l'' : Lens P Q) :
+theorem comp_assoc (l : Lens R S) (l' : Lens Q R) (l'' : Lens P Q) :
     (l.comp l').comp l'' = l.comp (l'.comp l'') := rfl
 
+section Sum
+
+-- The summands of `P + Q` share their direction universe `uB`. It is declared first, so that
+-- `inl` and `inr` take their universes in the order of `PFunctor.add`.
+variable {P : PFunctor.{uA₁, uB}} {Q : PFunctor.{uA₂, uB}}
+
 /-- The left injection of `P` into the sum `P + Q`. -/
-def inl {P : PFunctor.{uA₁, uB}} {Q : PFunctor.{uA₂, uB}} :
-    Lens P (P + Q : PFunctor.{max uA₁ uA₂, uB}) where
+def inl : Lens P (P + Q : PFunctor.{max uA₁ uA₂, uB}) where
   toFunA := Sum.inl
   toFunB := fun _ => id
 
 /-- The right injection of `Q` into the sum `P + Q`. -/
-def inr {P : PFunctor.{uA₁, uB}} {Q : PFunctor.{uA₂, uB}} :
-    Lens Q (P + Q : PFunctor.{max uA₁ uA₂, uB}) where
+def inr : Lens Q (P + Q : PFunctor.{max uA₁ uA₂, uB}) where
   toFunA := Sum.inr
   toFunB := fun _ => id
+
+end Sum
 
 end Lens
 

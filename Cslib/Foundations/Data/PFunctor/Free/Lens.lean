@@ -27,11 +27,11 @@ into a sum `P + Q`, this restricts a handler of the sum to one summand (`liftM_m
 
 @[expose] public section
 
-universe uA uB uA₂ uB₂ uA₃ uB₃ v
+universe uA₁ uB₁ uA₂ uB₂ uA₃ uB₃ v
 
 namespace PFunctor.FreeM
 
-variable {P : PFunctor.{uA, uB}} {Q : PFunctor.{uA₂, uB₂}} {R : PFunctor.{uA₃, uB₃}}
+variable {P : PFunctor.{uA₁, uB₁}} {Q : PFunctor.{uA₂, uB₂}} {R : PFunctor.{uA₃, uB₃}}
 variable {α β : Type*}
 
 /-- Relabel a program along a lens: each operation `a` of `P` becomes the operation `l.toFunA a`
@@ -61,11 +61,6 @@ theorem mapLens_bind (l : Lens P Q) (x : P.FreeM α) (f : α → P.FreeM β) :
   | pure _ => rfl
   | lift_bind a cont ih => exact congrArg (FreeM.liftBind (l.toFunA a)) (funext fun d => ih _)
 
-/-- `mapLens_bind` for the monadic `>>=`, when the two result types lie in one universe. -/
-@[simp]
-theorem mapLens_bind' {α β : Type v} (l : Lens P Q) (x : P.FreeM α) (f : α → P.FreeM β) :
-    (x >>= f).mapLens l = x.mapLens l >>= fun a => (f a).mapLens l := mapLens_bind l x f
-
 /-- Relabelling a program along a lens commutes with mapping its results. -/
 @[simp]
 theorem mapLens_map (l : Lens P Q) (f : α → β) (x : P.FreeM α) :
@@ -73,11 +68,6 @@ theorem mapLens_map (l : Lens P Q) (f : α → β) (x : P.FreeM α) :
   induction x with
   | pure _ => rfl
   | lift_bind a cont ih => exact congrArg (FreeM.liftBind (l.toFunA a)) (funext fun d => ih _)
-
-/-- `mapLens_map` for the functorial `<$>`, when the two result types lie in one universe. -/
-@[simp]
-theorem mapLens_map' {α β : Type v} (l : Lens P Q) (f : α → β) (x : P.FreeM α) :
-    (f <$> x).mapLens l = f <$> x.mapLens l := mapLens_map l f x
 
 @[simp]
 theorem mapLens_id (x : P.FreeM α) : x.mapLens (Lens.id P) = x := by
@@ -93,6 +83,22 @@ theorem mapLens_mapLens (l₂ : Lens Q R) (l₁ : Lens P Q) (x : P.FreeM α) :
   | lift_bind a cont ih =>
     exact congrArg (FreeM.liftBind (l₂.toFunA (l₁.toFunA a))) (funext fun d => ih _)
 
+section Monad
+
+variable {α β : Type v}
+
+/-- `mapLens_bind` for the monadic `>>=`, when the two result types lie in one universe. -/
+@[simp]
+theorem mapLens_bind' (l : Lens P Q) (x : P.FreeM α) (f : α → P.FreeM β) :
+    (x >>= f).mapLens l = x.mapLens l >>= fun a => (f a).mapLens l := mapLens_bind l x f
+
+/-- `mapLens_map` for the functorial `<$>`, when the two result types lie in one universe. -/
+@[simp]
+theorem mapLens_map' (l : Lens P Q) (f : α → β) (x : P.FreeM α) :
+    (f <$> x).mapLens l = f <$> x.mapLens l := mapLens_map l f x
+
+end Monad
+
 /-- `FreeM.mapLens l` is a morphism of monads. -/
 theorem isMonadHom_mapLens (l : Lens P Q) : Cslib.IsMonadHom P.FreeM Q.FreeM (FreeM.mapLens l) :=
   .mk' (mapLens_pure l) (mapLens_bind' l)
@@ -101,24 +107,29 @@ theorem isMonadHom_mapLens (l : Lens P Q) : Cslib.IsMonadHom P.FreeM Q.FreeM (Fr
 
 /-- Relabelling along a lens is interpretation into the free monad on `Q`, by the handler that
 performs the translated operation and translates its response back. -/
-theorem mapLens_eq_liftM {α : Type uB} (l : Lens P Q) (x : P.FreeM α) :
+theorem mapLens_eq_liftM {α : Type uB₁} (l : Lens P Q) (x : P.FreeM α) :
     x.mapLens l = x.liftM fun a => (lift (l.toFunA a)).map (l.toFunB a) := by
   induction x with
   | pure _ => rfl
   | lift_bind a cont ih => exact congrArg (FreeM.liftBind (l.toFunA a)) (funext fun d => ih _)
 
+section liftM
+
+-- `FreeM.liftM` interprets in a monad on the direction universe, which `P` and `Q` share here.
+variable {Q : PFunctor.{uA₂, uB₁}} {m : Type uB₁ → Type v} [Monad m]
+
 /-- Interpreting a relabelled program answers each operation of `P` through the lens: the handler
 answers the translated operation, and the lens translates the response back. -/
-theorem liftM_mapLens {Q : PFunctor.{uA₂, uB}} {m : Type uB → Type v} [Monad m] [LawfulMonad m]
-    {α : Type uB} (l : Lens P Q) (interp : (a : Q.A) → m (Q.B a)) (x : P.FreeM α) :
+theorem liftM_mapLens [LawfulMonad m] {α : Type uB₁} (l : Lens P Q)
+    (interp : (a : Q.A) → m (Q.B a)) (x : P.FreeM α) :
     (x.mapLens l).liftM interp = x.liftM fun a => l.toFunB a <$> interp (l.toFunA a) := by
   rw [mapLens_eq_liftM, liftM_comp]
   simp only [map_eq_map, liftM_map, liftM_lift]
 
 /-- A program over `P`, relabelled into the sum `P + Q`, is interpreted by the part of the handler
 that answers the operations of `P`. No monad laws are needed. -/
-theorem liftM_mapLens_inl {Q : PFunctor.{uA₂, uB}} {m : Type uB → Type v} [Monad m]
-    {α : Type uB} (interp : (a : (P + Q).A) → m ((P + Q).B a)) (x : P.FreeM α) :
+theorem liftM_mapLens_inl {α : Type uB₁} (interp : (a : (P + Q).A) → m ((P + Q).B a))
+    (x : P.FreeM α) :
     (x.mapLens Lens.inl).liftM interp = x.liftM fun a => interp (.inl a) := by
   induction x with
   | pure _ => rfl
@@ -126,11 +137,13 @@ theorem liftM_mapLens_inl {Q : PFunctor.{uA₂, uB}} {m : Type uB → Type v} [M
 
 /-- A program over `Q`, relabelled into the sum `P + Q`, is interpreted by the part of the handler
 that answers the operations of `Q`. No monad laws are needed. -/
-theorem liftM_mapLens_inr {Q : PFunctor.{uA₂, uB}} {m : Type uB → Type v} [Monad m]
-    {α : Type uB} (interp : (a : (P + Q).A) → m ((P + Q).B a)) (x : Q.FreeM α) :
+theorem liftM_mapLens_inr {α : Type uB₁} (interp : (a : (P + Q).A) → m ((P + Q).B a))
+    (x : Q.FreeM α) :
     (x.mapLens Lens.inr).liftM interp = x.liftM fun a => interp (.inr a) := by
   induction x with
   | pure _ => rfl
   | lift_bind a cont ih => exact congrArg (interp (.inr a) >>= ·) (funext ih)
+
+end liftM
 
 end PFunctor.FreeM
