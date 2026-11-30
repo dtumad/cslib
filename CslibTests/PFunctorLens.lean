@@ -8,14 +8,14 @@ import Cslib.Foundations.Data.PFunctor.Free.Lens
 
 /-! Tests for lenses between polynomial functors and for relabelling free programs along them. -/
 
-universe uA uB uA₂ uB₂ uA₃ uB₃ u v
+universe uB uA₁ uB₁ uA₂ uB₂ uA₃ uB₃ uA₄ uB₄ u v w
 
 namespace CslibTests.PFunctorLens
 
 open PFunctor
 
-variable {P : PFunctor.{uA, uB}} {Q : PFunctor.{uA₂, uB₂}} {R : PFunctor.{uA₃, uB₃}}
-  {α : Type u} {β : Type v}
+variable {P : PFunctor.{uA₁, uB₁}} {Q : PFunctor.{uA₂, uB₂}} {R : PFunctor.{uA₃, uB₃}}
+  {S : PFunctor.{uA₄, uB₄}} {α : Type u} {β : Type v}
 
 /-! ### Lenses -/
 
@@ -88,9 +88,114 @@ example : ((FreeM.lift (P := sized) 1).mapLens Lens.inl).liftM answer = some 1 :
 example : ((FreeM.lift (P := sized) 1).mapLens Lens.inr).liftM answer = some 0 := rfl
 
 -- No monad laws are needed for the injections.
-example {Q : PFunctor.{uA₂, uB}} {m : Type uB → Type v} [Monad m] {γ : Type uB}
+example {Q : PFunctor.{uA₂, uB₁}} {m : Type uB₁ → Type w} [Monad m] {γ : Type uB₁}
     (interp : (a : (P + Q).A) → m ((P + Q).B a)) (x : Q.FreeM γ) :
     (x.mapLens Lens.inr).liftM interp = x.liftM fun a => interp (.inr a) :=
   FreeM.liftM_mapLens_inr interp x
+
+/-! ### Universe generality
+
+Each declaration is used with its universe parameters written out, at pairwise distinct universes.
+An example stops compiling if a change identifies two of the universes, replaces one by a `max`,
+or reorders the parameters. -/
+
+-- A lens relates two polynomial functors with four independent universes.
+example : Type (max uA₁ uB₁ uA₂ uB₂) := Lens.{uA₁, uB₁, uA₂, uB₂} P Q
+
+example (f : P.A → Q.A) (g : ∀ a, Q.B (f a) → P.B a) : Lens P Q :=
+  Lens.mk.{uA₁, uB₁, uA₂, uB₂} f g
+
+example (l : Lens P Q) : P.A → Q.A := Lens.toFunA.{uA₁, uB₁, uA₂, uB₂} l
+
+example (l : Lens P Q) (a : P.A) : Q.B (l.toFunA a) → P.B a :=
+  Lens.toFunB.{uA₁, uB₁, uA₂, uB₂} l a
+
+example : Lens P P := Lens.id.{uA₁, uB₁} P
+
+example (l : Lens Q R) (l' : Lens P Q) : Lens P R :=
+  Lens.comp.{uA₁, uB₁, uA₂, uB₂, uA₃, uB₃} l l'
+
+example (f : Lens P Q) : (Lens.id Q).comp f = f := Lens.id_comp.{uA₁, uB₁, uA₂, uB₂} f
+
+example (f : Lens P Q) : f.comp (Lens.id P) = f := Lens.comp_id.{uA₁, uB₁, uA₂, uB₂} f
+
+example (l : Lens R S) (l' : Lens Q R) (l'' : Lens P Q) :
+    (l.comp l').comp l'' = l.comp (l'.comp l'') :=
+  Lens.comp_assoc.{uA₁, uB₁, uA₂, uB₂, uA₃, uB₃, uA₄, uB₄} l l' l''
+
+-- The summands share the direction universe `uB`, as `P + Q` requires, and their position
+-- universes stay independent. The universes come in the order of `PFunctor.add`.
+example (P : PFunctor.{uA₁, uB}) (Q : PFunctor.{uA₂, uB}) :
+    Lens P (P + Q : PFunctor.{max uA₁ uA₂, uB}) := Lens.inl.{uB, uA₁, uA₂}
+
+example (P : PFunctor.{uA₁, uB}) (Q : PFunctor.{uA₂, uB}) :
+    Lens Q (P + Q : PFunctor.{max uA₁ uA₂, uB}) := Lens.inr.{uB, uA₁, uA₂}
+
+-- The result type of a relabelled program has its own universe.
+example (l : Lens P Q) (x : P.FreeM α) : Q.FreeM α := FreeM.mapLens.{uA₁, uB₁, uA₂, uB₂, u} l x
+
+example (l : Lens P Q) (x : α) : (pure x : P.FreeM α).mapLens l = pure x :=
+  FreeM.mapLens_pure.{uA₁, uB₁, uA₂, uB₂, u} l x
+
+example (l : Lens P Q) (a : P.A) (rest : P.B a → P.FreeM α) :
+    (FreeM.liftBind a rest).mapLens l =
+      FreeM.liftBind (l.toFunA a) fun d => (rest (l.toFunB a d)).mapLens l :=
+  FreeM.mapLens_liftBind.{uA₁, uB₁, uA₂, uB₂, u} l a rest
+
+example (l : Lens P Q) (a : P.A) :
+    (FreeM.lift a).mapLens l = (FreeM.lift (l.toFunA a)).map (l.toFunB a) :=
+  FreeM.mapLens_lift.{uA₁, uB₁, uA₂, uB₂} l a
+
+-- The heterogeneous laws let the two result types live in different universes.
+example (l : Lens P Q) (x : P.FreeM α) (f : α → P.FreeM β) :
+    (x.bind f).mapLens l = (x.mapLens l).bind fun a => (f a).mapLens l :=
+  FreeM.mapLens_bind.{uA₁, uB₁, uA₂, uB₂, u, v} l x f
+
+example (l : Lens P Q) (f : α → β) (x : P.FreeM α) :
+    (x.map f).mapLens l = (x.mapLens l).map f :=
+  FreeM.mapLens_map.{uA₁, uB₁, uA₂, uB₂, u, v} l f x
+
+-- The laws for `>>=` and `<$>` need both result types in one universe, as `Monad` does.
+example {α β : Type u} (l : Lens P Q) (x : P.FreeM α) (f : α → P.FreeM β) :
+    (x >>= f).mapLens l = x.mapLens l >>= fun a => (f a).mapLens l :=
+  FreeM.mapLens_bind'.{uA₁, uB₁, uA₂, uB₂, u} l x f
+
+example {α β : Type u} (l : Lens P Q) (f : α → β) (x : P.FreeM α) :
+    (f <$> x).mapLens l = f <$> x.mapLens l :=
+  FreeM.mapLens_map'.{uA₁, uB₁, uA₂, uB₂, u} l f x
+
+example (x : P.FreeM α) : x.mapLens (Lens.id P) = x := FreeM.mapLens_id.{uA₁, uB₁, u} x
+
+example (l₂ : Lens Q R) (l₁ : Lens P Q) (x : P.FreeM α) :
+    (x.mapLens l₁).mapLens l₂ = x.mapLens (l₂.comp l₁) :=
+  FreeM.mapLens_mapLens.{uA₁, uB₁, uA₂, uB₂, uA₃, uB₃, u} l₂ l₁ x
+
+-- The two free monads are compared on result types of one universe, which is arbitrary.
+example (l : Lens P Q) :
+    Cslib.IsMonadHom (PFunctor.FreeM.{u} P) (PFunctor.FreeM.{u} Q) (FreeM.mapLens l) :=
+  FreeM.isMonadHom_mapLens.{uA₁, uB₁, uA₂, uB₂, u} l
+
+-- `FreeM.liftM` needs the result type in the direction universe `uB₁` of `P`. The directions of
+-- `Q` keep their own universe here.
+example {γ : Type uB₁} (l : Lens P Q) (x : P.FreeM γ) :
+    x.mapLens l = x.liftM fun a => (FreeM.lift (l.toFunA a)).map (l.toFunB a) :=
+  FreeM.mapLens_eq_liftM.{uA₁, uB₁, uA₂, uB₂} l x
+
+-- A handler of `Q` in a monad on `Type uB₁` makes `Q` share the direction universe of `P`. The
+-- position universes and the universe `w` of the monad's values stay independent.
+example {Q : PFunctor.{uA₂, uB₁}} {m : Type uB₁ → Type w} [Monad m] [LawfulMonad m]
+    {γ : Type uB₁} (l : Lens P Q) (interp : (a : Q.A) → m (Q.B a)) (x : P.FreeM γ) :
+    (x.mapLens l).liftM interp = x.liftM fun a => l.toFunB a <$> interp (l.toFunA a) :=
+  FreeM.liftM_mapLens.{uA₁, uB₁, uA₂, w} l interp x
+
+example {Q : PFunctor.{uA₂, uB₁}} {m : Type uB₁ → Type w} [Monad m] {γ : Type uB₁}
+    (interp : (a : (P + Q).A) → m ((P + Q).B a)) (x : P.FreeM γ) :
+    (x.mapLens Lens.inl).liftM interp = x.liftM fun a => interp (.inl a) :=
+  FreeM.liftM_mapLens_inl.{uA₁, uB₁, uA₂, w} interp x
+
+example {Q : PFunctor.{uA₂, uB₁}} {m : Type uB₁ → Type w} [Monad m] {γ : Type uB₁}
+    (interp : (a : (P + Q).A) → m ((P + Q).B a)) (x : Q.FreeM γ) :
+    (x.mapLens Lens.inr).liftM interp = x.liftM fun a => interp (.inr a) :=
+  FreeM.liftM_mapLens_inr.{uA₁, uB₁, uA₂, w} interp x
 
 end CslibTests.PFunctorLens
