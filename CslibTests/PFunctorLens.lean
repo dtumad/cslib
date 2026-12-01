@@ -30,6 +30,24 @@ private def offset : Lens sized sized :=
 
 example : (offset.comp offset).toFunA 0 = 2 := rfl
 
+-- The sum of two lenses acts on each summand by its own lens: `offset` on the left operations,
+-- and nothing on the right ones.
+example : (Lens.sumMap offset (Lens.id sized)).toFunA (.inl 0) = .inl 1 := rfl
+
+example : (Lens.sumMap offset (Lens.id sized)).toFunA (.inr 0) = .inr 0 := rfl
+
+example (b : Fin 4) :
+    (Lens.sumMap offset (Lens.id sized)).toFunB (.inl 2) b = (0 : Fin 3).predAbove b := rfl
+
+-- The summands of the source share one direction universe, those of the target another.
+example {Q : PFunctor.{uA₂, uB₁}} {S : PFunctor.{uA₄, uB₃}} (l₁ : Lens P R) (l₂ : Lens Q S) :
+    (Lens.sumMap l₁ l₂).comp Lens.inl = Lens.inl.comp l₁ :=
+  Lens.sumMap_comp_inl.{uA₁, uB₁, uA₂, uA₃, uB₃, uA₄} l₁ l₂
+
+example {Q : PFunctor.{uA₂, uB₁}} {S : PFunctor.{uA₄, uB₃}} (l₁ : Lens P R) (l₂ : Lens Q S) :
+    (Lens.sumMap l₁ l₂).comp Lens.inr = Lens.inr.comp l₂ :=
+  Lens.sumMap_comp_inr.{uA₁, uB₁, uA₂, uA₃, uB₃, uA₄} l₁ l₂
+
 /-! ### Relabelling free programs -/
 
 -- Relabelling unfolds on a node: the operation is translated, and the response is translated back.

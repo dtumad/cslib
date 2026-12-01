@@ -25,6 +25,7 @@ is the special case of a lens between two monomials.
 * `PFunctor.Lens`: lenses between polynomial functors.
 * `PFunctor.Lens.id`, `PFunctor.Lens.comp`: the identity lens and the composition of lenses.
 * `PFunctor.Lens.inl`, `PFunctor.Lens.inr`: the injections of `P` and of `Q` into `P + Q`.
+* `PFunctor.Lens.sumMap`: the sum of two lenses, from `P + Q` to `R + S`.
 
 ## References
 
@@ -86,6 +87,25 @@ def inl : Lens P (P + Q : PFunctor.{max uA₁ uA₂, uB₁}) where
 def inr : Lens Q (P + Q : PFunctor.{max uA₁ uA₂, uB₁}) where
   toFunA := Sum.inr
   toFunB := fun _ => id
+
+-- The summands of the target `R + S` share one direction universe too, independent of `uB₁`.
+variable {R : PFunctor.{uA₃, uB₃}} {S : PFunctor.{uA₄, uB₃}}
+
+/-- The sum of two lenses: `l₁` on the positions of `P` and `l₂` on the positions of `Q`. -/
+def sumMap (l₁ : Lens P R) (l₂ : Lens Q S) :
+    Lens (P + Q : PFunctor.{max uA₁ uA₂, uB₁}) (R + S : PFunctor.{max uA₃ uA₄, uB₃}) where
+  toFunA := Sum.map l₁.toFunA l₂.toFunA
+  toFunB
+    | .inl a => l₁.toFunB a
+    | .inr a => l₂.toFunB a
+
+@[simp]
+theorem sumMap_comp_inl (l₁ : Lens P R) (l₂ : Lens Q S) :
+    (sumMap l₁ l₂).comp inl = inl.comp l₁ := rfl
+
+@[simp]
+theorem sumMap_comp_inr (l₁ : Lens P R) (l₂ : Lens Q S) :
+    (sumMap l₁ l₂).comp inr = inr.comp l₂ := rfl
 
 end Sum
 
